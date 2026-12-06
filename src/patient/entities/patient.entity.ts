@@ -104,6 +104,7 @@ export class Patient {
     type: 'text',
     array: true,
     default: () => "'{}'",
+    nullable: true
   })
   currentMedications?: string[];
 
