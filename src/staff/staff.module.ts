@@ -8,6 +8,8 @@ import { StaffController } from './staff.controller';
 import { StaffService } from './staff.service';
 import { Images } from 'src/images/entities/image.entity';
 import { MeetingMode } from 'src/meeting-mode/entities/meeting-mode.entity';
+import { Language } from 'src/languages/entities/language.entity';
+import { Reference } from 'src/references/entities/reference.entity';
 import { StaffSchedule } from 'src/staff-schedule/entities/staff-schedule.entity';
 import { StaffAvailability } from 'src/staff-availability/entities/staff-availability.entity';
 
@@ -21,6 +23,8 @@ import { StaffAvailability } from 'src/staff-availability/entities/staff-availab
       StaffSchedule,
       StaffAvailability,
       MeetingMode,
+      Language,
+      Reference,
     ]),
     CodeCountersModule,
   ],

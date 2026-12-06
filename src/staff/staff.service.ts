@@ -28,6 +28,10 @@ import { StaffSchedule } from 'src/staff-schedule/entities/staff-schedule.entity
 import { StaffAvailability } from 'src/staff-availability/entities/staff-availability.entity';
 import { todayIso } from 'src/common/utils/schedule-time';
 import { MeetingMode } from 'src/meeting-mode/entities/meeting-mode.entity';
+import { Language } from 'src/languages/entities/language.entity';
+import { Reference } from 'src/references/entities/reference.entity';
+import { StaffReferenceDto } from 'src/references/dto/create-reference.dto';
+import { assertReferenceDates } from 'src/references/references.service';
 
 @Injectable()
 export class StaffService {
@@ -41,6 +45,8 @@ export class StaffService {
     private readonly availabilityRepo: Repository<StaffAvailability>,
     @InjectRepository(MeetingMode)
     private readonly meetingModeRepo: Repository<MeetingMode>,
+    @InjectRepository(Language)
+    private readonly languageRepo: Repository<Language>,
     private readonly codeCounter: CodeCountersService,
   ) {}
 
@@ -73,16 +79,20 @@ export class StaffService {
     const {
       organizationIds,
       meetingModeIds,
+      languageIds,
+      references,
       licenseExpiryDate,
       hireDate,
       terminationDate,
       ...rest
     } = dto;
 
+    this.assertReferenceList(references);
     const meetingModes = await this.resolveMeetingModes(
       meetingModeIds,
       manager,
     );
+    const languages = await this.resolveLanguages(languageIds, manager);
 
     const existingPerson = await this.personRepo.findOne({
       where: [{ email: person.email }, { phoneNumber: person.phoneNumber }],
@@ -112,6 +122,15 @@ export class StaffService {
         person,
         organizations: this.toOrganizations(organizationIds),
         meetingModes,
+        languages,
+        // Inserted through the relation's cascade
+        references: references?.map(
+          (r): Reference => ({
+            ...this.referenceFields(r),
+            status: StatusType.Active,
+            createdBy,
+          }),
+        ),
       }),
     );
   }
@@ -126,7 +145,9 @@ export class StaffService {
       status,
       organizationId,
       branchId,
-      meetingModeId,
+      meetingModeIds,
+      languageIds,
+      specialization,
       page,
       limit,
     } = filter;
@@ -136,6 +157,8 @@ export class StaffService {
       .leftJoinAndSelect('staff.person', 'person')
       .leftJoinAndSelect('staff.organizations', 'organizations')
       .leftJoinAndSelect('staff.meetingModes', 'meetingModes')
+      .leftJoinAndSelect('staff.languages', 'languages')
+      .leftJoinAndSelect('staff.references', 'references')
       .leftJoinAndSelect('staff.schedules', 'schedules')
       .leftJoinAndSelect('staff.availabilities', 'availabilities');
 
@@ -177,14 +200,27 @@ export class StaffService {
       );
     }
 
-    if (meetingModeId) {
-      // Separate alias so the filter doesn't hide the staff's other modes
-      query.innerJoin(
-        'staff.meetingModes',
-        'filterMode',
-        'filterMode.id = :meetingModeId',
-        { meetingModeId },
+    if (meetingModeIds?.length) {
+      // Offers any of them; EXISTS keeps one row per staff and leaves their
+      // other modes in the result
+      query.andWhere(
+        `EXISTS (SELECT 1 FROM "Staff_Meeting_Mode" smm WHERE smm."Staff_Id" = staff.id AND smm."Meeting_Mode_Id" IN (:...meetingModeIds))`,
+        { meetingModeIds },
       );
+    }
+
+    if (languageIds?.length) {
+      // Speaks any of them; EXISTS keeps one row per staff and leaves their
+      // other languages in the result
+      query.andWhere(
+        `EXISTS (SELECT 1 FROM "Staff_Language" sl WHERE sl."Staff_Id" = staff.id AND sl."Language_Id" IN (:...languageIds))`,
+        { languageIds },
+      );
+    }
+    if (specialization) {
+      query.andWhere('staff.specialization = :specialization', {
+        specialization,
+      });
     }
 
     query.orderBy('staff.id', 'DESC');
@@ -207,6 +243,8 @@ export class StaffService {
         'person',
         'organizations',
         'meetingModes',
+        'languages',
+        'references',
         'schedules',
         'availabilities',
       ],
@@ -283,12 +321,15 @@ export class StaffService {
       person,
       organizationIds,
       meetingModeIds,
+      languageIds,
+      references,
       licenseExpiryDate,
       hireDate,
       terminationDate,
       ...rest
     } = dto;
     delete rest.createdBy;
+    this.assertReferenceList(references);
 
     Object.assign(staff, rest, { updatedBy });
     if (licenseExpiryDate !== undefined)
@@ -305,6 +346,10 @@ export class StaffService {
     if (meetingModeIds !== undefined)
       staff.meetingModes = await this.resolveMeetingModes(meetingModeIds);
 
+    // Replace the full set of languages when provided
+    if (languageIds !== undefined)
+      staff.languages = await this.resolveLanguages(languageIds);
+
     if (person) {
       staff.person = {
         ...staff.person,
@@ -312,7 +357,13 @@ export class StaffService {
       };
     }
 
-    await this.staffRepo.save(staff);
+    // References are synced separately; a loaded list would be re-saved here
+    delete staff.references;
+    await this.staffRepo.manager.transaction(async (manager) => {
+      await manager.save(staff);
+      if (references !== undefined)
+        await this.syncReferences(manager, id, references, updatedBy);
+    });
     return this.findOne(id);
   }
 
@@ -394,6 +445,114 @@ export class StaffService {
     }
 
     return modes;
+  }
+
+  // ================= LANGUAGES / REFERENCES =================
+  /** Loads the languages and checks each exists and is active. */
+  private async resolveLanguages(
+    ids: number[] | undefined,
+    manager?: EntityManager,
+  ): Promise<Language[] | undefined> {
+    if (ids === undefined) return undefined;
+    if (!ids.length) return [];
+
+    const repo = manager?.getRepository(Language) ?? this.languageRepo;
+    const languages = await repo.find({ where: { id: In(ids) } });
+    this.assertAllFound('Language', ids, languages);
+    this.assertAllActive('Language', languages);
+    return languages;
+  }
+
+  // ================= REFERENCES =================
+  /**
+   * Makes the staff's references match `items`: entries with an id update
+   * that reference, entries without one are added, the rest are deleted.
+   */
+  private async syncReferences(
+    manager: EntityManager,
+    staffId: number,
+    items: StaffReferenceDto[],
+    actor: string,
+  ) {
+    const repo = manager.getRepository(Reference);
+    const existing = await repo.find({ where: { staffId } });
+
+    const unknown = items
+      .filter((i) => i.id !== undefined)
+      .filter((i) => !existing.some((e) => e.id === i.id))
+      .map((i) => i.id);
+    if (unknown.length)
+      throw new NotFoundException(
+        `Reference(s) ${unknown.join(', ')} do not belong to staff ${staffId}`,
+      );
+
+    const keep = new Set(items.map((i) => i.id).filter(Boolean));
+    const removed = existing.filter((e) => !keep.has(e.id));
+    if (removed.length) await repo.remove(removed);
+
+    for (const item of items) {
+      const current = existing.find((e) => e.id === item.id);
+      await repo.save(
+        current
+          ? Object.assign(current, this.referenceFields(item), {
+              updatedBy: actor,
+            })
+          : repo.create({
+              ...this.referenceFields(item),
+              staffId,
+              status: StatusType.Active,
+              createdBy: actor,
+            }),
+      );
+    }
+  }
+
+  /** Each entry's dates must be in order, and an id may appear only once. */
+  private assertReferenceList(items?: StaffReferenceDto[]) {
+    if (!items) return;
+    const ids = items.map((i) => i.id).filter((id) => id !== undefined);
+    if (new Set(ids).size !== ids.length)
+      throw new BadRequestException('A reference id appears more than once');
+    items.forEach((r, i) =>
+      assertReferenceDates(r.startDate, r.endDate, `references[${i}]: `),
+    );
+  }
+
+  /** The editable fields of a reference entry (drops the id). */
+  private referenceFields(item: StaffReferenceDto) {
+    return {
+      name: item.name,
+      description: item.description,
+      type: item.type,
+      roleName: item.roleName,
+      startDate: item.startDate,
+      endDate: item.endDate,
+    };
+  }
+
+  private assertAllFound(
+    label: string,
+    ids: number[],
+    found: { id?: number }[],
+  ) {
+    const missing = ids.filter((id) => !found.some((f) => f.id === id));
+    if (missing.length)
+      throw new NotFoundException(
+        `${label}(s) not found: ${missing.join(', ')}`,
+      );
+  }
+
+  private assertAllActive(
+    label: string,
+    items: { name?: string; status?: string }[],
+  ) {
+    const inactive = items.filter(
+      (i) => i.status !== String(StatusType.Active),
+    );
+    if (inactive.length)
+      throw new BadRequestException(
+        `${label}(s) are not active: ${inactive.map((i) => i.name).join(', ')}`,
+      );
   }
 
   private sortModes(modes: MeetingMode[]) {

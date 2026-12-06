@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayUnique,
   IsArray,
@@ -17,6 +17,14 @@ import {
   StatusType,
 } from 'src/common/enum/enums.enum';
 import { CreatePersonDto } from 'src/person/dto/create-person.dto';
+import { StaffReferenceDto } from 'src/references/dto/create-reference.dto';
+
+/** Query strings arrive as "1,4", "1" or ["1","4"] */
+const toIntArray = ({ value }: { value: unknown }) =>
+  (Array.isArray(value) ? value : String(value).split(','))
+    .map((v) => String(v).trim())
+    .filter((v) => v !== '')
+    .map(Number);
 
 export class CreateStaffDto {
   @ApiPropertyOptional({
@@ -36,6 +44,15 @@ export class CreateStaffDto {
   @IsOptional()
   @IsEnum(StaffTypeEnum)
   staffType?: StaffTypeEnum;
+
+  @ApiPropertyOptional({
+    example:
+      'Family physician with 10 years of experience in primary care and chronic disease management.',
+    description: 'Profile description / bio',
+  })
+  @IsOptional()
+  @IsString()
+  about?: string;
 
   @ApiPropertyOptional({ example: 'Senior Medical Officer' })
   @IsOptional()
@@ -125,6 +142,39 @@ export class CreateStaffDto {
   @IsInt({ each: true })
   meetingModeIds?: number[];
 
+  @ApiPropertyOptional({
+    type: [Number],
+    example: [1, 4],
+    description:
+      'Languages this staff member speaks (replaces the set on update; [] clears)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @Type(() => Number)
+  @IsInt({ each: true })
+  languageIds?: number[];
+
+  @ApiPropertyOptional({
+    type: [StaffReferenceDto],
+    example: [
+      {
+        name: 'Kumasi Hospital',
+        type: 'Education',
+        roleName: 'Degree',
+        startDate: '2024-01-15',
+        endDate: '2025-06-30',
+      },
+    ],
+    description:
+      'Education / work references. On update the list replaces the current one: entries with an id are updated, entries without one are added, and references left out are deleted. [] removes all',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => StaffReferenceDto)
+  references?: StaffReferenceDto[];
+
   @ApiPropertyOptional({ example: 2 })
   @IsOptional()
   @Type(() => Number)
@@ -160,7 +210,8 @@ export class SetStaffMeetingModesDto {
 export class FilterStaffDto {
   @ApiPropertyOptional({
     example: 'Mensah',
-    description: 'Searches code, name, email, phone, job title, department',
+    description:
+      'Searches code, name, email, phone, job title, department, license number, and notes (case-insensitive, partial match)',
   })
   @IsOptional()
   @IsString()
@@ -181,6 +232,11 @@ export class FilterStaffDto {
   @IsString()
   department?: string;
 
+  @ApiPropertyOptional({ example: 'General Practice' })
+  @IsOptional()
+  @IsString()
+  specialization?: string;
+
   @ApiPropertyOptional({ enum: StatusType })
   @IsOptional()
   @IsEnum(StatusType)
@@ -199,13 +255,28 @@ export class FilterStaffDto {
   branchId?: number;
 
   @ApiPropertyOptional({
-    example: 3,
-    description: 'Only staff who offer this meeting mode',
+    type: [Number],
+    example: [2, 4],
+    description:
+      'Only staff who offer ANY of these meeting modes. Send as meetingModeIds=2,4 or meetingModeIds=2&meetingModeIds=4',
   })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  meetingModeId?: number;
+  @Transform(toIntArray)
+  @IsArray()
+  @IsInt({ each: true })
+  meetingModeIds?: number[];
+
+  @ApiPropertyOptional({
+    type: [Number],
+    example: [1, 4],
+    description:
+      'Only staff who speak ANY of these languages. Send as languageIds=1,4 or languageIds=1&languageIds=4',
+  })
+  @IsOptional()
+  @Transform(toIntArray)
+  @IsArray()
+  @IsInt({ each: true })
+  languageIds?: number[];
 
   @ApiPropertyOptional({
     example: 1,

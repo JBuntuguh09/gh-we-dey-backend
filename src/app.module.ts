@@ -39,6 +39,8 @@ import { LabTestModule } from './lab-test/lab-test.module';
 import { StaffScheduleModule } from './staff-schedule/staff-schedule.module';
 import { StaffAvailabilityModule } from './staff-availability/staff-availability.module';
 import { MeetingModeModule } from './meeting-mode/meeting-mode.module';
+import { LanguagesModule } from './languages/languages.module';
+import { ReferencesModule } from './references/references.module';
 
 @Module({
   imports: [
@@ -107,6 +109,8 @@ import { MeetingModeModule } from './meeting-mode/meeting-mode.module';
     StaffScheduleModule,
     StaffAvailabilityModule,
     MeetingModeModule,
+    LanguagesModule,
+    ReferencesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

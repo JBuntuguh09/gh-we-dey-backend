@@ -3,9 +3,11 @@ import {
   StaffTypeEnum,
   StatusType,
 } from 'src/common/enum/enums.enum';
+import { Language } from 'src/languages/entities/language.entity';
 import { MeetingMode } from 'src/meeting-mode/entities/meeting-mode.entity';
 import { Organization } from 'src/organization/entities/organization.entity';
 import { Person } from 'src/person/entities/person.entity';
+import { Reference } from 'src/references/entities/reference.entity';
 import { StaffAvailability } from 'src/staff-availability/entities/staff-availability.entity';
 import { StaffSchedule } from 'src/staff-schedule/entities/staff-schedule.entity';
 import {
@@ -42,6 +44,10 @@ export class Staff {
   })
   @JoinColumn({ name: 'Person_Id' })
   person?: Person;
+
+  /** Profile description / bio shown to patients */
+  @Column({ name: 'About', type: 'text', nullable: true })
+  about?: string;
 
   @Column({
     name: 'Staff_Type',
@@ -145,6 +151,22 @@ export class Staff {
   /** Bookable consultation hours within those shifts */
   @OneToMany(() => StaffAvailability, (availability) => availability.staff)
   availabilities?: StaffAvailability[];
+
+  @ManyToMany(() => Language, (language) => language.staff)
+  @JoinTable({
+    name: 'Staff_Language',
+    joinColumn: { name: 'Staff_Id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'Language_Id', referencedColumnName: 'id' },
+  })
+  languages?: Language[];
+
+  /** Education, work history and other references (owned by this staff) */
+  @OneToMany(() => Reference, (reference) => reference.staff, {
+    cascade: ['insert'],
+  })
+  references?: Reference[];
+
+  // ---------- Audit ----------
 
   @Column({
     name: 'Status',
