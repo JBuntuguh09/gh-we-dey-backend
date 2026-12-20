@@ -1,14 +1,9 @@
 import { User } from 'src/auth/entities/user.entity';
-import { Organization } from 'src/organization/entities/organization.entity';
 import { Permission } from 'src/permissions/entities/permission.entity';
 import {
   Column,
   CreateDateColumn,
   Entity,
-  JoinColumn,
-  JoinTable,
-  ManyToMany,
-  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -36,10 +31,6 @@ export class Role {
 
   @OneToMany(() => Permission, (permission) => permission.role)
   permission?: Permission[];
-
-  @ManyToOne(() => Organization, (organization) => organization.role)
-  @JoinColumn({ name: 'Organization_Id' })
-  organization?: Organization;
 
   @Column({ name: 'Status', type: 'varchar', length: 45, default: 'Active' })
   status?: string;

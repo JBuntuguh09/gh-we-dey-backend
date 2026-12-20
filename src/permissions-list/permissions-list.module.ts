@@ -4,12 +4,9 @@ import { PermissionsListController } from './permissions-list.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PermissionsList } from './entities/permissions-list.entity';
 import { Permission } from 'src/permissions/entities/permission.entity';
-import { Organization } from 'src/organization/entities/organization.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([PermissionsList, Permission, Organization]),
-  ],
+  imports: [TypeOrmModule.forFeature([PermissionsList, Permission])],
   controllers: [PermissionsListController],
   providers: [PermissionsListService],
 })

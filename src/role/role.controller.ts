@@ -7,12 +7,10 @@ import {
   Param,
   Delete,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
-  ApiResponse,
   ApiQuery,
   ApiBearerAuth,
 } from '@nestjs/swagger';
@@ -21,7 +19,7 @@ import { CreateRoleDto, CreateRoleDtoPerm } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { CurrentUser } from 'src/common/decorators/current-user.decorators';
 import { User } from 'src/auth/entities/user.entity';
-import { JwtAuthGuard } from 'src/common/gaurds/jwt-auth.guard';
+import { AdminOnly } from 'src/common/decorators/admin-only.decorators';
 
 @ApiTags('Roles')
 @ApiBearerAuth('access-token')
@@ -30,6 +28,7 @@ export class RoleController {
   constructor(private readonly roleService: RoleService) {}
 
   // Standard create
+  @AdminOnly()
   @Post()
   @ApiOperation({ summary: 'Create a role' })
   create(@Body() dto: CreateRoleDto) {
@@ -37,9 +36,8 @@ export class RoleController {
   }
 
   // Create role with permissions
-
+  @AdminOnly()
   @Post('with-permissions')
-  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Create a role with permissions' })
   createWithPermissions(
     @Body() dto: CreateRoleDtoPerm,
@@ -52,25 +50,16 @@ export class RoleController {
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  @ApiQuery({ name: 'assemblyId', required: false, type: Number })
-  @ApiQuery({ name: 'regionId', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiQuery({ name: 'addCollectors', required: false, type: String })
   findAll(
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-    @Query('assemblyId') assemblyId?: number,
-    @Query('regionId') regionId?: number,
     @Query('search') search?: string,
-    @Query('addCollectors') addCollectors?: string,
   ) {
     return this.roleService.findAll(
       page ? Number(page) : undefined,
       limit ? Number(limit) : undefined,
-      assemblyId ? Number(assemblyId) : undefined,
-      regionId ? Number(regionId) : undefined,
       search,
-      addCollectors,
     );
   }
 
@@ -92,35 +81,19 @@ export class RoleController {
   @Get(':id/with-permissions')
   @ApiOperation({ summary: 'Get role with permissions by ID' })
   findOneWithPermissions(@Param('id') id: number) {
-    return this.roleService.findOneWithPermissions(+id);
+    return this.roleService.findOne(+id);
   }
 
-  // Get permissions only
-  // @Get(":id/permissions")
-  // @ApiOperation({ summary: "Get permissions for a role" })
-  // getPermissions(@Param("id") id: number) {
-  //   return this.roleService.getPermissionsByRoleId(+id);
-  // }
-
   // Standard update
+  @AdminOnly()
   @Patch(':id')
   @ApiOperation({ summary: 'Update role' })
   update(@Param('id') id: number, @Body() dto: UpdateRoleDto) {
     return this.roleService.update(+id, dto);
   }
 
-  // Update role with permissions
-  // @Patch(":id/with-permissions")
-  // @ApiOperation({ summary: "Update role and permissions" })
-  // updateWithPermissions(
-  //   @Param("id") id: number,
-  //   @Body() dto: UpdateRoleDto,
-  // ) {
-  //   const user = "system"; // replace with @CurrentUser()
-  //   return this.roleService.updateWithPerm(+id, dto, user);
-  // }
-
   // Delete role
+  @AdminOnly()
   @Delete(':id')
   @ApiOperation({ summary: 'Delete role' })
   remove(@Param('id') id: number) {

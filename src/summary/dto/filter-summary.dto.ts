@@ -8,10 +8,4 @@ export class FilterSummary {
   @Transform(({ value }) => Number(value))
   @IsInt()
   branchId?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @Transform(({ value }) => Number(value))
-  @IsInt()
-  organizationId?: number;
 }

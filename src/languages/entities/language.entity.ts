@@ -1,10 +1,8 @@
 import { StatusType } from 'src/common/enum/enums.enum';
-import { Staff } from 'src/staff/entities/staff.entity';
 import {
   Column,
   CreateDateColumn,
   Entity,
-  ManyToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -19,11 +17,6 @@ export class Language {
 
   @Column({ name: 'Description', type: 'text', nullable: true })
   description?: string;
-
-  @ManyToMany(() => Staff, (staff) => staff.languages, {
-    onDelete: 'CASCADE',
-  })
-  staff?: Staff[];
 
   // ---------- Audit ----------
   @Column({

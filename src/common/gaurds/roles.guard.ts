@@ -5,7 +5,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Observable } from 'rxjs';
 import { ROLES_KEY, UserRole } from '../decorators/roles.decorators';
 
 @Injectable()
@@ -27,7 +26,9 @@ export class RolesGuard implements CanActivate {
       throw new ForbiddenException('User not authenticated');
     }
 
-    const hasRequiredRole = requiredRoles.some((role) => user.role === role);
+    const hasRequiredRole = requiredRoles.some(
+      (role) => user.role?.name === role,
+    );
 
     if (!hasRequiredRole) {
       throw new ForbiddenException('Insufficient permission');

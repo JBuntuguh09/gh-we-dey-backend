@@ -8,22 +8,17 @@ import {
   PermissionsListQueryDto,
 } from './dto/create-permissions-list.dto';
 import { UpdatePermissionsListDto } from './dto/update-permissions-list.dto';
-import { PaginationQueryDto } from 'src/common/pagination/pagination.pagination';
-import { Organization } from 'src/organization/entities/organization.entity';
 
 @Injectable()
 export class PermissionsListService {
   constructor(
     @InjectRepository(PermissionsList)
     private readonly repo: Repository<PermissionsList>,
-    @InjectRepository(Organization)
-    private readonly orgRepo: Repository<Organization>,
   ) {}
 
   async create(dto: CreatePermissionsListDto, user: string) {
     const entity = this.repo.create({
       ...dto,
-      organization: { id: dto.branchId },
       createdBy: user,
     });
 
@@ -31,45 +26,16 @@ export class PermissionsListService {
   }
 
   async findAll(query: PermissionsListQueryDto) {
-    const { branchId, stationId, ...filters } = query;
-
-    const where: any = {
-      ...filters,
-    };
-
-    // Filter by branch
-    if (branchId !== undefined) {
-      where.branch = {
-        id: branchId,
-      };
-    }
-
-    // Filter by station through the branch relationship
-    if (stationId !== undefined) {
-      where.branch = {
-        ...(where.branch || {}),
-        station: {
-          id: stationId,
-        },
-      };
-    }
+    const { status, componentType, componentName } = query;
 
     return this.repo.find({
-      where,
-      relations: {
-        organization: true,
-      },
-      order: {
-        createdDatetime: 'DESC',
-      },
+      where: { status, componentType, componentName },
+      order: { createdDatetime: 'DESC' },
     });
   }
 
   async findOne(id: number) {
-    const record = await this.repo.findOne({
-      where: { id },
-      relations: ['branch', 'permissions'],
-    });
+    const record = await this.repo.findOneBy({ id });
 
     if (!record) throw new NotFoundException('Permission not found');
     return record;
@@ -89,15 +55,7 @@ export class PermissionsListService {
     return this.repo.save(record);
   }
 
-  async bulkUpload(branchId: number, permissions: PermissionItemDto[]) {
-    const organization = await this.orgRepo.findOne({
-      where: { id: branchId },
-    });
-
-    if (!organization) {
-      throw new NotFoundException('organization not found');
-    }
-
+  async bulkUpload(permissions: PermissionItemDto[]) {
     const entities = permissions.map((item) =>
       this.repo.create({
         name: item.name,
@@ -106,17 +64,13 @@ export class PermissionsListService {
         componentType: item.componentType,
         componentPath: item.componentPath,
         crudType: item.crudType?.toUpperCase() || '',
-        organization,
         status: item.status,
       }),
     );
 
-    /**
-     * UPSERT:
-     * Prevent duplicates per branch using (Name + Component_Path + CRUD + branch)
-     */
+    // Upsert: the same name + path + CRUD type is updated, not duplicated
     await this.repo.upsert(entities, {
-      conflictPaths: ['name', 'componentPath', 'crudType', 'branch'],
+      conflictPaths: ['name', 'componentPath', 'crudType'],
     });
 
     return {

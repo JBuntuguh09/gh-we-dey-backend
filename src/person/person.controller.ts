@@ -10,6 +10,8 @@ import {
   UploadedFile,
   UseGuards,
   Query,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import { PersonService } from './person.service';
 import { CreatePersonDto, FindPersonDto } from './dto/create-person.dto';
@@ -23,6 +25,8 @@ import { JwtAuthGuard } from 'src/common/gaurds/jwt-auth.guard';
 @Controller('person')
 @ApiBearerAuth('access-token')
 @UseGuards(JwtAuthGuard)
+// Person cascades to its user: drop unknown fields so a nested `user` can't be saved
+@UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
 export class PersonController {
   constructor(private readonly personService: PersonService) {}
 
@@ -46,10 +50,9 @@ export class PersonController {
   @UseInterceptors(FileInterceptor('file'))
   uploadExcel(
     @UploadedFile() file: Express.Multer.File,
-    @Body('assemblyId') assemblyId: number,
     @CurrentUser() user: User,
   ) {
-    return this.personService.processExcel(file, assemblyId, user);
+    return this.personService.processExcel(file, user);
   }
 
   @Patch(':id')

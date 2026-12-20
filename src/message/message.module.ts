@@ -5,14 +5,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { PassportModule } from '@nestjs/passport';
 import { Message } from './entities/message.entity';
 import { User } from 'src/auth/entities/user.entity';
-import { Organization } from 'src/organization/entities/organization.entity';
 import { JwtModule } from '@nestjs/jwt';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Message, User, Organization]),
+    TypeOrmModule.forFeature([Message, User]),
     PassportModule,
-    MessageModule,
     //configure jwt
     JwtModule.register({}),
   ],

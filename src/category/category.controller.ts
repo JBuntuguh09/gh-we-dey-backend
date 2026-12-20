@@ -39,8 +39,7 @@ export class CategoryController {
   // Must stay above ':id'
   @Get('tree')
   @ApiOperation({
-    summary:
-      'Categories as a nested tree (filters: categoryType, organizationId, status)',
+    summary: 'Categories as a nested tree (filters: categoryType, status)',
   })
   tree(@Query() filter: FilterCategoryDto) {
     return this.categoryService.tree(filter);

@@ -15,11 +15,8 @@ import {
   IsString,
   MaxLength,
   MinLength,
-  ValidateNested,
 } from 'class-validator';
 import { CreatePersonDto } from 'src/person/dto/create-person.dto';
-import { PatientProfileDto } from 'src/patient/dto/create-patient.dto';
-import { StaffProfileDto } from 'src/staff/dto/create-staff.dto';
 
 export class CreateUserDto {
   @ApiProperty({ example: 'john_doe', description: 'Unique username' })
@@ -45,7 +42,7 @@ export class CreateUserDto {
 export class UpdateUserDto extends PartialType(CreateUserDto) {}
 
 /**
- * Creates a user account. Person fields (firstName, lastName, phoneNumber …)
+ * Creates a user account. Person fields (name, phoneNumber …)
  * are inherited from CreatePersonDto and sent flat in the same body.
  * Pass `personId` to attach the account to an existing person instead.
  */
@@ -85,24 +82,6 @@ export class RegisterDto extends OmitType(CreatePersonDto, ['email'] as const) {
   @Type(() => Number)
   @IsInt()
   personId?: number;
-
-  @ApiPropertyOptional({
-    type: () => PatientProfileDto,
-    description: 'Also register this person as a patient',
-  })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => PatientProfileDto)
-  patient?: PatientProfileDto;
-
-  @ApiPropertyOptional({
-    type: () => StaffProfileDto,
-    description: 'Also create a staff record for this person',
-  })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => StaffProfileDto)
-  staff?: StaffProfileDto;
 }
 
 export class LoginDto {
@@ -141,16 +120,6 @@ export class GetUsersDto {
   @IsNumberString()
   limit?: string;
 
-  @ApiPropertyOptional({ example: 9 })
-  @IsOptional()
-  @IsNumberString()
-  assemblyId?: string;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @IsNumberString()
-  departmentId?: string;
-
   @ApiPropertyOptional({ example: 1 })
   @IsOptional()
   @IsNumberString()
@@ -160,19 +129,9 @@ export class GetUsersDto {
   @IsOptional()
   @IsString()
   search?: string;
-
-  @ApiPropertyOptional({ example: 'Yes' })
-  @IsOptional()
-  @IsString()
-  isCollector?: string = 'Yes';
 }
 
 export class GetUserQueryDto {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  assemblyId?: number;
-
   @IsOptional()
   @Type(() => Number)
   @IsInt()

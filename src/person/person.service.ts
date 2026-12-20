@@ -12,7 +12,6 @@ import {
   InsertBulkDTO,
   UpdatePersonDto,
 } from './dto/create-person.dto';
-import { Organization } from 'src/organization/entities/organization.entity';
 import { User } from 'src/auth/entities/user.entity';
 import * as XLSX from 'xlsx';
 import { StatusType } from 'src/common/enum/enums.enum';
@@ -22,8 +21,6 @@ export class PersonService {
   constructor(
     @InjectRepository(Person)
     private readonly personRepository: Repository<Person>,
-    @InjectRepository(Organization)
-    private readonly orgRepo: Repository<Organization>,
   ) {}
 
   async create(createPersonDto: CreatePersonDto): Promise<Person> {
@@ -36,7 +33,7 @@ export class PersonService {
 
     if (existingPerson) {
       throw new NotFoundException(
-        'A staff with this email or phone number already exists',
+        'A person with this email or phone number already exists',
       );
     }
     const person = this.personRepository.create({
@@ -49,47 +46,27 @@ export class PersonService {
   }
 
   async findAll(query: FindPersonDto): Promise<any> {
-    const {
-      firstName,
-      lastName,
-      search,
-      phone,
-      email,
-      organizationId,
-      page,
-      limit,
-    } = query;
+    const { name, search, phone, email, page, limit } = query;
 
     const qb = this.personRepository
       .createQueryBuilder('person')
       .leftJoinAndSelect('person.user', 'user')
-      .leftJoinAndSelect('person.organization', 'organization')
       .leftJoinAndSelect('person.image', 'image')
       .orderBy('person.createdDatetime', 'DESC');
 
     // ---- filters ----
 
-    if (firstName) {
-      qb.andWhere('LOWER(person.firstName) LIKE LOWER(:firstName)', {
-        firstName: `%${firstName}%`,
-      });
+    if (name) {
+      qb.andWhere('person.name ILIKE :name', { name: `%${name}%` });
     }
 
-    if (lastName) {
-      qb.andWhere('LOWER(person.lastName) LIKE LOWER(:lastName)', {
-        lastName: `%${lastName}%`,
-      });
-    }
-
-    // combined search (first + last)
+    // combined search (name, phone numbers, email)
     if (search) {
       qb.andWhere(
-        `(LOWER(person.firstName) ILIKE LOWER(:search)
-        OR LOWER(person.lastName) ILIKE LOWER(:search)
-        OR LOWER(person.phoneNumber) ILIKE LOWER(:search)
-        OR LOWER(person.phoneNumber2) ILIKE LOWER(:search)
-        OR LOWER(person.email) ILIKE LOWER(:search)
-        OR LOWER(CONCAT(person.firstName, ' ', person.lastName)) ILIKE LOWER(:search))`,
+        `(person.name ILIKE :search
+        OR person.phoneNumber ILIKE :search
+        OR person.phoneNumber2 ILIKE :search
+        OR person.email ILIKE :search)`,
         { search: `%${search}%` },
       );
     }
@@ -104,12 +81,6 @@ export class PersonService {
     if (email) {
       qb.andWhere('LOWER(person.email) LIKE LOWER(:email)', {
         email: `%${email}%`,
-      });
-    }
-
-    if (organizationId) {
-      qb.andWhere('organization.id = :organizationId', {
-        organizationId,
       });
     }
 
@@ -132,7 +103,7 @@ export class PersonService {
   async findOne(id: number): Promise<Person> {
     const person = await this.personRepository.findOne({
       where: { id },
-      relations: ['user', 'organization', 'branch', 'image'],
+      relations: ['user', 'image'],
     });
     if (!person) {
       throw new NotFoundException(`Person with ID ${id} not found`);
@@ -151,11 +122,7 @@ export class PersonService {
     await this.personRepository.remove(person);
   }
 
-  async processExcel(
-    file: Express.Multer.File,
-    assemblyId: number,
-    user: User,
-  ) {
+  async processExcel(file: Express.Multer.File, user: User) {
     if (!file) {
       throw new BadRequestException('Excel file is required');
     }
@@ -182,20 +149,14 @@ export class PersonService {
     }));
 
     // 🔍 Basic validation
-    const invalid = rows.find((r) => !r.FIRSTNAME || !r.LASTNAME);
+    const invalid = rows.find((r) => !r.NAME || !r.CONTACT || !r.GENDER);
 
-    return this.bulkUpload(rows, assemblyId, user);
+    return this.bulkUpload(rows, user);
   }
 
-  async bulkUpload(rows: InsertBulkDTO[], assemblyId: number, user: User) {
+  async bulkUpload(rows: InsertBulkDTO[], user: User) {
     const currentYear = new Date().getFullYear();
     const prefix = 'PH';
-
-    const organization = await this.orgRepo.findOneBy({ id: assemblyId });
-
-    if (!organization) {
-      throw new NotFoundException('This organzation does not exist');
-    }
 
     try {
       return this.personRepository.manager.transaction(async (manager) => {
@@ -225,9 +186,7 @@ export class PersonService {
 
           permits.push({
             code,
-            firstName: row.FIRSTNAME,
-            middleName: row.MIDDLENAME,
-            lastName: row.LASTNAME,
+            name: row.NAME,
             phoneNumber: row.CONTACT,
             phoneNumber2: row.CONTACT_2,
             gender: row.GENDER,

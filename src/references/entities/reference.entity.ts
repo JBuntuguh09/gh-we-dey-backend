@@ -1,19 +1,15 @@
 import { StatusType } from 'src/common/enum/enums.enum';
-import { Staff } from 'src/staff/entities/staff.entity';
 import {
   Column,
   CreateDateColumn,
   Entity,
   Index,
-  JoinColumn,
-  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
 @Entity()
 @Index(['type'])
-@Index(['staffId'])
 export class Reference {
   @PrimaryGeneratedColumn({ name: 'Reference_Id', type: 'int' })
   id?: number;
@@ -37,18 +33,6 @@ export class Reference {
   /** YYYY-MM-DD; open-ended when empty */
   @Column({ name: 'End_Date', type: 'date', nullable: true })
   endDate?: string | null;
-
-  // ---------- Owner ----------
-  /** Staff member this reference belongs to */
-  @ManyToOne(() => Staff, (staff) => staff.references, {
-    nullable: false,
-    onDelete: 'CASCADE',
-  })
-  @JoinColumn({ name: 'Staff_Id' })
-  staff?: Staff;
-
-  @Column({ name: 'Staff_Id', type: 'int' })
-  staffId?: number;
 
   // ---------- Audit ----------
   @Column({

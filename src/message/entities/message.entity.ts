@@ -1,6 +1,5 @@
 import { User } from 'src/auth/entities/user.entity';
 import { StatusType } from 'src/common/enum/enums.enum';
-import { Organization } from 'src/organization/entities/organization.entity';
 import {
   Column,
   CreateDateColumn,
@@ -110,15 +109,6 @@ export class Message {
     nullable: true,
   })
   referenceId?: string; // Link to permit, invoice, property, etc
-
-  @ManyToOne(() => Organization, (organization) => organization.message, {
-    onDelete: 'CASCADE',
-    nullable: true,
-  })
-  @JoinColumn({ name: 'Organization_Id' })
-  organization?: Organization;
-  @Column({ name: 'Organization_Id', type: 'int', nullable: true })
-  organizationId?: number;
 
   @Column({ name: 'Status', enum: StatusType, default: StatusType.Active })
   status?: StatusType;

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   HttpException,
   Injectable,
   InternalServerErrorException,
@@ -15,9 +16,6 @@ import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
 import { Otp } from 'src/otp/entities/otp.entity';
 import { Role } from 'src/role/entities/role.entity';
-import { PersonService } from 'src/person/person.service';
-import { PatientService } from 'src/patient/patient.service';
-import { StaffService } from 'src/staff/staff.service';
 import { EmailService } from 'src/email/email.service';
 import { OtpService } from 'src/otp/otp.service';
 import { ConfigService } from '@nestjs/config';
@@ -33,6 +31,7 @@ import {
 } from './dto/create-auth.dto';
 
 import { OTPType, StatusType } from 'src/common/enum/enums.enum';
+import { isAdmin } from 'src/common/decorators/roles.decorators';
 import { SendEmailDTO } from 'src/email/dto/create-email.dto';
 import { RequestOtp } from './dto/create-auth.dto';
 import { Person } from 'src/person/entities/person.entity';
@@ -58,9 +57,6 @@ export class AuthService {
     @InjectRepository(Person)
     private readonly personRepo: Repository<Person>,
 
-    private readonly personService: PersonService,
-    private readonly patientService: PatientService,
-    private readonly staffService: StaffService,
     private readonly jwtService: JwtService,
     private readonly emailService: EmailService,
     private readonly otpService: OtpService,
@@ -72,9 +68,7 @@ export class AuthService {
   async validateUser(username: string, pass: string) {
     const user = await this.findByUsername(username);
     if (user && user.password && (await bcrypt.compare(pass, user.password))) {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { password, ...result } = user;
-      return result;
+      return this.withoutPassword(user);
     }
     return null;
   }
@@ -100,7 +94,7 @@ export class AuthService {
 
     return {
       access_token: this.generateAccessToken(user),
-      user,
+      user: this.withoutPassword(user),
     };
   }
 
@@ -118,12 +112,17 @@ export class AuthService {
       username,
       email,
       password,
-      roleId,
+      roleId: requestedRoleId,
       personId,
-      patient,
-      staff,
       ...personFields
     } = dto;
+    // Public sign-up can't choose a role or take over an existing person
+    const roleId = isAdmin(actor) ? requestedRoleId : undefined;
+    if (personId && !isAdmin(actor)) {
+      throw new ForbiddenException(
+        'Only an admin can attach an account to an existing person',
+      );
+    }
     const by = actor?.username ?? 'System';
 
     try {
@@ -214,19 +213,6 @@ export class AuthService {
             );
           }
 
-          // Optional profiles, in the same transaction as the user
-          if (patient) {
-            await this.patientService.createForPerson(
-              patient,
-              person,
-              by,
-              manager,
-            );
-          }
-          if (staff) {
-            await this.staffService.createForPerson(staff, person, by, manager);
-          }
-
           const user = await userRepo.save(
             userRepo.create({
               username,
@@ -256,7 +242,7 @@ export class AuthService {
           subject: 'Welcome. Your Account Details!',
           title: 'New Login Details',
           html,
-          text: `Welcome, ${person.firstName ?? username}!`,
+          text: `Welcome, ${person.name ?? username}!`,
           message: html,
           fromUserId: actor?.id ?? savedUser.id,
           recipientName: name || username,
@@ -311,30 +297,20 @@ export class AuthService {
 
   /** --------------------- GET ALL USERS --------------------- */
   async getAll(query: GetUsersDto) {
-    const { page, limit, assemblyId, departmentId, roleId, search } = query;
+    const { page, limit, roleId, search } = query;
 
     const qb = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.person', 'person')
       .leftJoinAndSelect('user.role', 'role');
 
-    if (assemblyId)
-      qb.andWhere('person.assemblyId = :assemblyId', {
-        assemblyId: Number(assemblyId),
-      });
-    if (departmentId)
-      qb.andWhere('user.departmentId = :departmentId', {
-        departmentId: Number(departmentId),
-      });
     if (roleId) qb.andWhere('role.id = :roleId', { roleId: Number(roleId) });
     if (search) {
       qb.andWhere(
         `(
           user.username ILIKE :search
           OR user.email ILIKE :search
-          OR person.firstName ILIKE :search
-          OR person.lastName ILIKE :search
-          OR CONCAT(person.firstName, ' ', person.lastName) ILIKE :search
+          OR person.name ILIKE :search
         )`,
         { search: `%${search}%` },
       );
@@ -370,13 +346,7 @@ export class AuthService {
   async findOne(id: number): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { id },
-      relations: [
-        'person',
-        'person.image',
-        'person.patient',
-        'person.staff',
-        'role',
-      ],
+      relations: ['person', 'person.image', 'role'],
     });
     if (!user) throw new NotFoundException(`User with ID ${id} not found`);
     return user;
@@ -386,13 +356,7 @@ export class AuthService {
   async findByUsername(username: string): Promise<User | null> {
     const user = await this.userRepository.findOne({
       where: [{ email: username }, { username: username }],
-      relations: [
-        'person',
-        'person.image',
-        'person.patient',
-        'person.staff',
-        'role',
-      ],
+      relations: ['person', 'person.image', 'role'],
       select: [
         'id',
         'username',
@@ -412,7 +376,11 @@ export class AuthService {
   }
 
   /** --------------------- UPDATE USER --------------------- */
-  async updateUser(id: number, dto: UpdateUserRegisterDto) {
+  async updateUser(id: number, dto: UpdateUserRegisterDto, actor?: User) {
+    if (!isAdmin(actor) && actor?.id !== id) {
+      throw new ForbiddenException('You can only update your own account');
+    }
+
     const user = await this.userRepository.findOne({
       where: { id },
       relations: ['role', 'person'],
@@ -435,6 +403,8 @@ export class AuthService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+
+    if (!isAdmin(actor)) this.assertOwnChangesAllowed(user, dto);
 
     /* =====================================================
        🔐 PASSWORD UPDATE (SAFE & OPTIONAL)
@@ -480,12 +450,10 @@ export class AuthService {
       if (!person) throw new NotFoundException('Person not found');
 
       Object.assign(person, {
-        firstName: dto.firstName ?? person.firstName,
-        middleName: dto.middleName ?? person.middleName,
-        lastName: dto.lastName ?? person.lastName,
+        name: dto.name ?? person.name,
         phoneNumber: dto.phoneNumber ?? person.phoneNumber,
         email: dto.email ?? person.email,
-        updatedBy: dto.updatedBy || 'System',
+        updatedBy: actor?.username,
         updatedDatetime: new Date(),
       });
 
@@ -502,17 +470,37 @@ export class AuthService {
       username: dto.username ?? user.username,
       email: dto.email ?? user.email,
       status: dto.status ?? user.status,
-      updatedBy: dto.updatedBy,
+      updatedBy: actor?.username,
       person: user.person,
     });
 
-    return await this.userRepository.save(user);
+    return this.withoutPassword(await this.userRepository.save(user));
+  }
+
+  /** Non-admins may resend their current values but not change these. */
+  private assertOwnChangesAllowed(user: User, dto: UpdateUserRegisterDto) {
+    if (
+      (dto.roleId && dto.roleId !== user.role?.id) ||
+      (dto.status && String(dto.status) !== user.status)
+    ) {
+      throw new ForbiddenException('Only an admin can change role or status');
+    }
+    if (dto.personId && dto.personId !== user.person?.id) {
+      throw new ForbiddenException('You can only update your own details');
+    }
   }
 
   /** --------------------- REMOVE USER --------------------- */
   async remove(id: number): Promise<void> {
     const user = await this.findOne(id);
     await this.userRepository.remove(user);
+  }
+
+  /** Never send the password hash to a client */
+  private withoutPassword(user: User): Omit<User, 'password'> {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password, ...safeUser } = user;
+    return safeUser;
   }
 
   /** --------------------- TOKEN GENERATORS --------------------- */
@@ -628,29 +616,25 @@ export class AuthService {
   }
 
   async findByUserId(id: number) {
-    const user = await this.userRepository.findOne({ where: { id } });
+    const user = await this.userRepository.findOne({
+      where: { id },
+      relations: ['role'], // needed by the admin checks
+    });
     if (!user) {
       throw new UnauthorizedException('User not found.');
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...result } = user;
-    return result;
+    return this.withoutPassword(user);
   }
 
   async getUsers(filter: GetUserQueryDto) {
-    const { assemblyId, roleId } = filter;
+    const { roleId } = filter;
 
     const query = this.userRepository
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.person', 'person')
-      .leftJoinAndSelect('person.assembly', 'assembly')
       .leftJoinAndSelect('user.role', 'role')
       .where('user.status = :status', { status: 'Active' });
-
-    if (assemblyId) {
-      query.andWhere('assembly.id = :assemblyId', { assemblyId });
-    }
 
     if (roleId) {
       query.andWhere('role.id = :roleId', { roleId });
@@ -678,6 +662,10 @@ export class AuthService {
   }
 
   async resendResetPassword2(dto: ResendResetPasswordDTO, userFrom: User) {
+    if (!isAdmin(userFrom) && (!dto.email || dto.email !== userFrom?.email)) {
+      throw new ForbiddenException('You can only reset your own password');
+    }
+
     const user = await this.userRepository.findOne({
       where: { email: dto.email },
     });

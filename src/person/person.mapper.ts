@@ -22,9 +22,9 @@ export function toPersonEntity(
 
 /** "First Middle Last", skipping empty parts (never prints "undefined"). */
 export function fullName(
-  person?: Pick<Person, 'firstName' | 'middleName' | 'lastName'> | null,
+  person?: Pick<Person, 'name'> | null,
 ): string {
-  return [person?.firstName, person?.middleName, person?.lastName]
+  return [person?.name]
     .filter((part) => part && part.trim())
     .join(' ');
 }

@@ -26,13 +26,6 @@ export class CreateDataRetirementDto {
   @Min(0)
   totalTeachers?: number;
 
-  @ApiPropertyOptional({ example: 12, description: 'Total staff members' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  totalStaff?: number;
-
   @ApiPropertyOptional({ example: 3, description: 'Total contractors' })
   @IsOptional()
   @Type(() => Number)
@@ -108,13 +101,6 @@ export class CreateDataRetirementDto {
   @IsEnum(PeriodType)
   retiremenType?: PeriodType;
 
-  @ApiPropertyOptional({ example: 1, description: 'Organization ID' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  organizationId?: number;
-
   @ApiPropertyOptional({ example: 12, description: 'Branch ID' })
   @IsOptional()
   @Type(() => Number)
@@ -152,16 +138,6 @@ export class FilterDataRetirementDto {
   @IsInt()
   @Min(1)
   branchId?: number;
-
-  @ApiPropertyOptional({
-    example: 1,
-    description: 'Filter records by organization ID',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  organizationId?: number;
 
   @ApiPropertyOptional({
     enum: PeriodType,

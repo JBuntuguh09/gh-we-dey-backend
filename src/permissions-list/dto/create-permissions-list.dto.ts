@@ -1,11 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
 import {
   IsArray,
   IsEnum,
-  IsInt,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   MaxLength,
@@ -74,13 +71,6 @@ export class CreatePermissionsListDto {
   @IsEnum(CrudTypeEnum)
   crudType?: CrudTypeEnum;
 
-  @ApiProperty({
-    example: 1,
-    description: 'Branch ID this permission belongs to',
-  })
-  @IsNumber()
-  branchId?: number;
-
   @ApiPropertyOptional({
     example: 'Active',
     default: 'Active',
@@ -114,24 +104,6 @@ export class PermissionsListQueryDto {
   @IsOptional()
   @IsString()
   componentName?: string;
-
-  @ApiPropertyOptional({
-    example: 9,
-    description: 'Filter permissions by branch ID',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  branchId?: number;
-
-  @ApiPropertyOptional({
-    example: 1,
-    description: 'Filter permissions by station ID',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  stationId?: number;
 }
 
 export class PermissionItemDto {

@@ -9,7 +9,6 @@ import { Message } from './entities/message.entity';
 import { CreateMessageDto, MessageFilterDto } from './dto/create-message.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 import { User } from 'src/auth/entities/user.entity';
-import { Organization } from 'src/organization/entities/organization.entity';
 import axios from 'axios';
 import { Person } from 'src/person/entities/person.entity';
 import { AudienceType } from 'src/common/enum/enums.enum';
@@ -19,9 +18,6 @@ export class MessageService {
   constructor(
     @InjectRepository(Message)
     private readonly messageRepo: Repository<Message>,
-
-    @InjectRepository(Organization)
-    private readonly assemblyRepo: Repository<Organization>,
 
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
@@ -36,7 +32,6 @@ export class MessageService {
     const message = this.messageRepo.create({
       ...dto,
       fromUser: { id: user?.id ?? dto.fromUserId },
-      organization: { id: dto.organizationId },
       createdBy: user?.username,
     });
 
@@ -51,9 +46,7 @@ export class MessageService {
 
     const query = this.messageRepo
       .createQueryBuilder('message')
-      .leftJoinAndSelect('message.fromUser', 'fromUser')
-      .leftJoinAndSelect('message.branch', 'branch')
-      .leftJoinAndSelect('message.organization', 'organization');
+      .leftJoinAndSelect('message.fromUser', 'fromUser');
 
     if (filter.search) {
       query.andWhere(
@@ -100,18 +93,6 @@ export class MessageService {
     if (filter.isRead !== undefined) {
       query.andWhere('message.isRead = :isRead', {
         isRead: filter.isRead,
-      });
-    }
-
-    if (filter.branchId) {
-      query.andWhere('branch.id = :branchId', {
-        branchId: filter.branchId,
-      });
-    }
-
-    if (Number(filter.organizationId)) {
-      query.andWhere('organization.id = :organizationId', {
-        organizationId: filter.organizationId,
       });
     }
 
@@ -173,7 +154,7 @@ export class MessageService {
   async findOne(id: number) {
     const message = await this.messageRepo.findOne({
       where: { id },
-      relations: ['fromUser', 'assembly'],
+      relations: ['fromUser'],
     });
     if (!message) throw new NotFoundException('Message not found');
     return message;

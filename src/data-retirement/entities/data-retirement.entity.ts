@@ -18,9 +18,6 @@ export class DataRetirement {
   @Column({ name: 'Total_Teachers', type: 'int', default: 0 })
   totalTeachers?: number;
 
-  @Column({ name: 'Total_Staff', type: 'int', default: 0 })
-  totalStaff?: number;
-
   @Column({ name: 'Total_Contractors', type: 'int', default: 0 })
   totalContractors?: number;
 
@@ -59,9 +56,6 @@ export class DataRetirement {
 
   @Column({ name: 'Retirement_Type', enum: PeriodType })
   retiremenType?: PeriodType;
-
-  @Column({ name: 'Organization_Id', type: 'int', nullable: true })
-  organizationId?: number;
 
   @Column({ name: 'Branch_Id', type: 'int', nullable: true })
   branchId?: number;

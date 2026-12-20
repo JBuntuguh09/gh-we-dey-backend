@@ -1,45 +1,45 @@
 import {
+  Body,
   Controller,
   Get,
-  Post,
-  Body,
-  Patch,
   Param,
-  Delete,
+  ParseIntPipe,
+  Patch,
+  Query,
 } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { User } from 'src/auth/entities/user.entity';
+import { AdminOnly } from 'src/common/decorators/admin-only.decorators';
+import { CurrentUser } from 'src/common/decorators/current-user.decorators';
 import { ApprovalService } from './approval.service';
-import { CreateApprovalDto } from './dto/create-approval.dto';
+import { FilterApprovalDto } from './dto/filter-approval.dto';
 import { UpdateApprovalDto } from './dto/update-approval.dto';
 
+@ApiTags('Approval')
 @Controller('approval')
+@AdminOnly()
 export class ApprovalController {
   constructor(private readonly approvalService: ApprovalService) {}
 
-  @Post()
-  create(@Body() createApprovalDto: CreateApprovalDto) {
-    return this.approvalService.create(createApprovalDto);
-  }
-
   @Get()
-  findAll() {
-    return this.approvalService.findAll();
+  @ApiOperation({ summary: 'List approvals (newest first)' })
+  findAll(@Query() filter: FilterApprovalDto) {
+    return this.approvalService.findAll(filter);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.approvalService.findOne(+id);
+  @ApiOperation({ summary: 'Get an approval by ID' })
+  findOne(@Param('id', ParseIntPipe) id: number) {
+    return this.approvalService.findOne(id);
   }
 
   @Patch(':id')
-  update(
-    @Param('id') id: string,
-    @Body() updateApprovalDto: UpdateApprovalDto,
+  @ApiOperation({ summary: 'Approve or reject a pending word' })
+  review(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateApprovalDto,
+    @CurrentUser() admin: User,
   ) {
-    return this.approvalService.update(+id, updateApprovalDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.approvalService.remove(+id);
+    return this.approvalService.review(id, dto, admin);
   }
 }

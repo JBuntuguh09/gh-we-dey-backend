@@ -2,24 +2,12 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  JoinColumn,
-  ManyToMany,
-  ManyToOne,
-  OneToMany,
   PrimaryGeneratedColumn,
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { Permission } from 'src/permissions/entities/permission.entity';
-import { Role } from 'src/role/entities/role.entity';
-import { Organization } from 'src/organization/entities/organization.entity';
 
-@Unique('UQ_PERMISSION_ASSEMBLY', [
-  'name',
-  'componentPath',
-  'crudType',
-  'organization',
-])
+@Unique('UQ_PERMISSION', ['name', 'componentPath', 'crudType'])
 @Entity({ name: 'Permissions_List' })
 export class PermissionsList {
   @PrimaryGeneratedColumn({ name: 'Permission_List_Id', type: 'int' })
@@ -62,10 +50,6 @@ export class PermissionsList {
     default: 'GET',
   })
   crudType?: string;
-
-  @ManyToOne(() => Organization, (organization) => organization.permissionsList)
-  @JoinColumn({ name: 'Organization_Id' })
-  organization?: Organization;
 
   @Column({
     name: 'Status',

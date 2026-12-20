@@ -79,14 +79,6 @@ export class CreateMessageDto {
   @IsString()
   referenceId?: string;
 
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @IsNumber()
-  branchId?: number;
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @IsNumber()
-  organizationId?: number;
   @ApiPropertyOptional({ example: 'All' })
   @IsOptional()
   audience?: string;
@@ -159,14 +151,6 @@ export class MessageFilterDto {
   @IsOptional()
   @IsBooleanString()
   isRead?: boolean;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  branchId?: number;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  organizationId?: number;
 
   @ApiPropertyOptional({ example: AudienceType.ALL })
   @IsOptional()

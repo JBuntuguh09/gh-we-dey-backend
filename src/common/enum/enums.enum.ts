@@ -18,7 +18,6 @@ export enum LedgerTypeEnum {
 export enum LedgerNameEnum {
   STUDENTBILL = 'Student Bill',
   TEACHERBIL = 'Teacher Bill',
-  STAFFBILL = 'Staff Bill',
   GUARDIANBILL = 'Guardian Bill',
   CONTRACTORBILL = 'Contractor Bill',
 }
@@ -28,7 +27,6 @@ export enum AudienceType {
   STUDENT = 'Student',
   GUARDIAN = 'Guardian',
   TEACHER = 'Teacher',
-  STAFF = 'Staff',
   CONTRACTOR = 'Contractor',
 }
 
@@ -116,27 +114,6 @@ export enum PaymentMethod {
   OnlinePayment = 'Online Payment',
   Other = 'Other',
 }
-export enum StaffTypeEnum {
-  DOCTOR = 'Doctor',
-  NURSE = 'Nurse',
-  PHARMACIST = 'Pharmacist',
-  LAB_TECHNICIAN = 'Lab Technician',
-  RADIOLOGIST = 'Radiologist',
-  RECEPTIONIST = 'Receptionist',
-  ACCOUNTANT = 'Accountant',
-  ADMINISTRATOR = 'Administrator',
-  OTHER = 'Other',
-}
-
-export enum EmploymentTypeEnum {
-  FULL_TIME = 'Full Time',
-  PART_TIME = 'Part Time',
-  CONTRACT = 'Contract',
-  LOCUM = 'Locum',
-  INTERN = 'Intern',
-  VOLUNTEER = 'Volunteer',
-}
-
 export enum BranchTypeEnum {
   HOSPITAL = 'Hospital',
   CLINIC = 'Clinic',
@@ -145,28 +122,6 @@ export enum BranchTypeEnum {
   DIAGNOSTIC_CENTER = 'Diagnostic Center',
   MATERNITY = 'Maternity Home',
   OTHER = 'Other',
-}
-
-export enum BloodGroupEnum {
-  A_POSITIVE = 'A+',
-  A_NEGATIVE = 'A-',
-  B_POSITIVE = 'B+',
-  B_NEGATIVE = 'B-',
-  AB_POSITIVE = 'AB+',
-  AB_NEGATIVE = 'AB-',
-  O_POSITIVE = 'O+',
-  O_NEGATIVE = 'O-',
-  UNKNOWN = 'Unknown',
-}
-
-export enum GenotypeEnum {
-  AA = 'AA',
-  AS = 'AS',
-  AC = 'AC',
-  SS = 'SS',
-  SC = 'SC',
-  CC = 'CC',
-  UNKNOWN = 'Unknown',
 }
 
 export enum AppointmentStatusEnum {
@@ -197,6 +152,48 @@ export enum AppointmentPriorityEnum {
   NORMAL = 'Normal',
   URGENT = 'Urgent',
   EMERGENCY = 'Emergency',
+}
+
+/** Physical form a medicine is supplied in */
+export enum DosageFormEnum {
+  TABLET = 'Tablet',
+  CAPSULE = 'Capsule',
+  SYRUP = 'Syrup',
+  SUSPENSION = 'Suspension',
+  SOLUTION = 'Solution',
+  INJECTION = 'Injection',
+  INFUSION = 'Infusion',
+  CREAM = 'Cream',
+  OINTMENT = 'Ointment',
+  GEL = 'Gel',
+  DROPS = 'Drops',
+  INHALER = 'Inhaler',
+  SPRAY = 'Spray',
+  SUPPOSITORY = 'Suppository',
+  PESSARY = 'Pessary',
+  POWDER = 'Powder',
+  SACHET = 'Sachet',
+  LOZENGE = 'Lozenge',
+  PATCH = 'Patch',
+  OTHER = 'Other',
+}
+
+/** How a medicine is given */
+export enum MedicineRouteEnum {
+  ORAL = 'Oral',
+  SUBLINGUAL = 'Sublingual',
+  INTRAVENOUS = 'Intravenous',
+  INTRAMUSCULAR = 'Intramuscular',
+  SUBCUTANEOUS = 'Subcutaneous',
+  TOPICAL = 'Topical',
+  INHALATION = 'Inhalation',
+  NASAL = 'Nasal',
+  OPHTHALMIC = 'Ophthalmic',
+  OTIC = 'Otic',
+  RECTAL = 'Rectal',
+  VAGINAL = 'Vaginal',
+  TRANSDERMAL = 'Transdermal',
+  OTHER = 'Other',
 }
 
 export enum CategoryTypeEnum {
@@ -244,6 +241,14 @@ export enum LabResultTypeEnum {
   OPTIONS = 'Options',
 }
 
+export enum PharmacyOrderStatusEnum {
+  PENDING = 'Pending',
+  PROCESSING = 'Processing',
+  READY = 'Ready',
+  DISPENSED = 'Dispensed',
+  CANCELLED = 'Cancelled',
+}
+
 export enum LabTestStatusEnum {
   ORDERED = 'Ordered',
   SAMPLE_COLLECTED = 'Sample Collected',
@@ -270,35 +275,6 @@ export enum LabResultFlagEnum {
   ABNORMAL = 'Abnormal',
 }
 
-export enum StaffScheduleTypeEnum {
-  /** Repeats every week on dayOfWeek */
-  RECURRING = 'Recurring',
-  /** A single shift on a specific date (extra cover, swap) */
-  ONE_OFF = 'One-Off',
-  /** Unavailable from date to endDate (leave, training …) */
-  TIME_OFF = 'Time Off',
-}
-
-export enum ShiftTypeEnum {
-  MORNING = 'Morning',
-  AFTERNOON = 'Afternoon',
-  NIGHT = 'Night',
-  FULL_DAY = 'Full Day',
-  ON_CALL = 'On Call',
-}
-
-export enum TimeOffTypeEnum {
-  ANNUAL_LEAVE = 'Annual Leave',
-  SICK_LEAVE = 'Sick Leave',
-  MATERNITY_LEAVE = 'Maternity Leave',
-  PATERNITY_LEAVE = 'Paternity Leave',
-  STUDY_LEAVE = 'Study Leave',
-  TRAINING = 'Training',
-  EMERGENCY = 'Emergency',
-  PUBLIC_HOLIDAY = 'Public Holiday',
-  OTHER = 'Other',
-}
-
 export enum DayOfWeekEnum {
   SUNDAY = 0,
   MONDAY = 1,
@@ -309,40 +285,46 @@ export enum DayOfWeekEnum {
   SATURDAY = 6,
 }
 
-export enum StaffAvailabilityTypeEnum {
-  /** Repeats every week on dayOfWeek */
-  RECURRING = 'Recurring',
-  /** Applies to one date only */
-  SPECIFIC_DATE = 'Specific Date',
-}
-
 export enum ConsultationModeEnum {
   IN_PERSON = 'In Person',
   VIRTUAL = 'Virtual',
   BOTH = 'Both',
 }
 
-/** How a virtual appointment reaches the patient (values match MeetingChannelEnum) */
+/** How a virtual appointment reaches the person (values match MeetingChannelEnum) */
 export enum AppointmentContactTypeEnum {
   VIDEO = 'Video',
   AUDIO = 'Audio Call',
   CHAT = 'Chat',
 }
 
-/** How a meeting mode reaches the patient */
+/** How a meeting mode reaches the person */
 export enum MeetingChannelEnum {
   /** At the facility */
   IN_PERSON = 'In Person',
-  /** Clinician goes to the patient */
+  /** Clinician goes to the person */
   HOME_VISIT = 'Home Visit',
   VIDEO = 'Video',
   AUDIO = 'Audio Call',
   CHAT = 'Chat',
 }
 
-/** Channels where the patient and clinician are not in the same place */
+/** Channels where the person and clinician are not in the same place */
 export const VIRTUAL_MEETING_CHANNELS: MeetingChannelEnum[] = [
   MeetingChannelEnum.VIDEO,
   MeetingChannelEnum.AUDIO,
   MeetingChannelEnum.CHAT,
 ];
+
+export enum PartOfSpeechEnum {
+  NOUN = 'Noun',
+  PRONOUN = 'Pronoun',
+  VERB = 'Verb',
+  ADJECTIVE = 'Adjective',
+  ADVERB = 'Adverb',
+  PREPOSITION = 'Preposition',
+  CONJUNCTION = 'Conjunction',
+  INTERJECTION = 'Interjection',
+  PHRASE = 'Phrase',
+  OTHER = 'Other',
+}

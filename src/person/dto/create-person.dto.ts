@@ -24,21 +24,7 @@ export class CreatePersonDto {
   })
   @IsOptional()
   @IsString()
-  firstName?: string;
-
-  @ApiPropertyOptional({
-    example: 'Kofi',
-  })
-  @IsOptional()
-  @IsString()
-  middleName?: string;
-
-  @ApiPropertyOptional({
-    example: 'Mensah',
-  })
-  @IsOptional()
-  @IsString()
-  lastName?: string;
+  name?: string;
 
   @ApiPropertyOptional({
     example: 'kwame.mensah@gmail.com',
@@ -193,15 +179,7 @@ export class UpdatePersonDto extends PartialType(CreatePersonDto) {}
 export class InsertBulkDTO {
   @ApiProperty({ example: 'JACK' })
   @IsString()
-  FIRSTNAME?: string;
-
-  @ApiProperty({ example: 'JACK' })
-  @IsString()
-  MIDDLENAME?: string;
-
-  @ApiProperty({ example: 'JACK' })
-  @IsString()
-  LASTNAME?: string;
+  NAME?: string;
 
   @ApiProperty({ example: '0542555678' })
   @IsString()
@@ -218,24 +196,16 @@ export class InsertBulkDTO {
 
 export class FindPersonDto {
   /**
-   * Search by first name only
-   * Example: ?firstName=Faith
+   * Search by name only
+   * Example: ?name=Faith
    */
   @IsOptional()
   @IsString()
-  firstName?: string;
-
-  /**
-   * Search by last name only
-   * Example: ?lastName=Antwi
-   */
-  @IsOptional()
-  @IsString()
-  lastName?: string;
+  name?: string;
 
   /**
    * Global search:
-   * firstName OR lastName OR full name
+   * name OR phoneNumber OR phoneNumber2 OR email
    * Example: ?search=faith antwi
    */
   @IsOptional()
@@ -257,15 +227,6 @@ export class FindPersonDto {
   @IsOptional()
   @IsString()
   email?: string;
-
-  /**
-   * Filter by organization
-   * Example: ?organizationId=1
-   */
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  organizationId?: number;
 
   /**
    * Pagination page number

@@ -1,5 +1,4 @@
 import { CategoryTypeEnum, StatusType } from 'src/common/enum/enums.enum';
-import { Organization } from 'src/organization/entities/organization.entity';
 import {
   Column,
   CreateDateColumn,
@@ -13,11 +12,11 @@ import {
 } from 'typeorm';
 
 /**
- * Groups drugs, lab tests, services, supplies … per organization.
+ * Groups drugs, lab tests, services, supplies ….
  * Categories can be nested (e.g. Drug › Antibiotics › Penicillins).
  */
 @Entity()
-@Index(['organizationId', 'categoryType', 'parentId', 'name'], { unique: true })
+@Index(['categoryType', 'parentId', 'name'], { unique: true })
 export class Category {
   @PrimaryGeneratedColumn({ name: 'Category_Id', type: 'int' })
   id?: number;
@@ -66,15 +65,6 @@ export class Category {
   /** Icon name used by the frontend */
   @Column({ name: 'Icon', type: 'varchar', length: 50, nullable: true })
   icon?: string;
-
-  // ---------- Scope ----------
-  @ManyToOne(() => Organization, { nullable: true, onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'Organization_Id' })
-  organization?: Organization;
-
-  /** Null = global category available to every organization */
-  @Column({ name: 'Organization_Id', type: 'int', nullable: true })
-  organizationId?: number;
 
   // ---------- Audit ----------
   @Column({

@@ -16,8 +16,8 @@ const trim = ({ value }: { value: unknown }) =>
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The reference itself, without its owner. */
-export class ReferenceDetailsDto {
+/** POST /references */
+export class CreateReferenceDto {
   @ApiProperty({ example: 'Kumasi Hospital' })
   @Transform(trim)
   @IsString()
@@ -66,27 +66,6 @@ export class ReferenceDetailsDto {
   @IsOptional()
   @Matches(DATE, { message: 'endDate must be YYYY-MM-DD' })
   endDate?: string;
-}
-
-/** One entry of a staff member's `references` list. */
-export class StaffReferenceDto extends ReferenceDetailsDto {
-  @ApiPropertyOptional({
-    example: 4,
-    description:
-      'On staff update: id of an existing reference to keep/update. Omit for a new one',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  id?: number;
-}
-
-/** POST /references */
-export class CreateReferenceDto extends ReferenceDetailsDto {
-  @ApiProperty({ example: 3, description: 'Staff member it belongs to' })
-  @Type(() => Number)
-  @IsInt()
-  staffId!: number;
 
   @ApiPropertyOptional({ enum: StatusType, example: StatusType.Active })
   @IsOptional()
@@ -107,15 +86,6 @@ export class FilterReferenceDto {
   @IsOptional()
   @IsString()
   search?: string;
-
-  @ApiPropertyOptional({
-    example: 3,
-    description: 'References of this staff member',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  staffId?: number;
 
   @ApiPropertyOptional({ example: 'Education' })
   @IsOptional()

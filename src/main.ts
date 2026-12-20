@@ -50,7 +50,7 @@ async function bootstrap() {
   app.useGlobalInterceptors(new ActivityLogInterceptor(logService));
 
   const config = new DocumentBuilder()
-    .setTitle('Easy Health')
+    .setTitle('Ghwedey API')
     .setDescription('API to support Road wise app')
     .setVersion('1.0')
     .addBearerAuth(

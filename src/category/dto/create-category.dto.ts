@@ -71,15 +71,6 @@ export class CreateCategoryDto {
   @MaxLength(50)
   icon?: string;
 
-  @ApiPropertyOptional({
-    example: 1,
-    description: 'Omit for a global category shared by all organizations',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  organizationId?: number;
-
   @ApiPropertyOptional({ enum: StatusType, example: StatusType.Active })
   @IsOptional()
   @IsEnum(StatusType)
@@ -125,15 +116,6 @@ export class FilterCategoryDto {
   )
   @IsBoolean()
   rootOnly?: boolean;
-
-  @ApiPropertyOptional({
-    example: 1,
-    description: 'Returns this organization’s categories plus global ones',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  organizationId?: number;
 
   @ApiPropertyOptional({ enum: StatusType })
   @IsOptional()

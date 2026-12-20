@@ -9,7 +9,6 @@ import { Brackets, Repository } from 'typeorm';
 import { User } from 'src/auth/entities/user.entity';
 import { CodeCountersService } from 'src/code-counters/code-counters.service';
 import { CategoryTypeEnum, StatusType } from 'src/common/enum/enums.enum';
-import { Organization } from 'src/organization/entities/organization.entity';
 import {
   CreateCategoryDto,
   FilterCategoryDto,
@@ -24,18 +23,12 @@ export class CategoryService {
   constructor(
     @InjectRepository(Category)
     private readonly categoryRepo: Repository<Category>,
-    @InjectRepository(Organization)
-    private readonly organizationRepo: Repository<Organization>,
     private readonly codeCounter: CodeCountersService,
   ) {}
 
   // ================= CREATE =================
   async create(dto: CreateCategoryDto, user?: User) {
-    const organizationId = dto.organizationId ?? null;
-    if (organizationId) await this.assertOrganizationExists(organizationId);
-
     const parent = dto.parentId ? await this.getParent(dto.parentId) : null;
-    if (parent) this.assertParentInScope(parent, organizationId);
 
     const categoryType = this.resolveType(dto.categoryType, parent);
     const name = dto.name.trim();
@@ -44,7 +37,6 @@ export class CategoryService {
       name,
       categoryType,
       parentId: parent?.id ?? null,
-      organizationId,
     });
 
     const category = this.categoryRepo.create({
@@ -52,7 +44,6 @@ export class CategoryService {
       name,
       categoryType,
       parentId: parent?.id,
-      organizationId: organizationId ?? undefined,
       code: dto.code ?? (await this.codeCounter.generate('CAT', 6)),
       status: dto.status ?? StatusType.Active,
       createdBy: dto.createdBy ?? this.actor(user),
@@ -64,16 +55,8 @@ export class CategoryService {
 
   // ================= FIND ALL =================
   async findAll(filter: FilterCategoryDto) {
-    const {
-      search,
-      categoryType,
-      parentId,
-      rootOnly,
-      organizationId,
-      status,
-      page,
-      limit,
-    } = filter;
+    const { search, categoryType, parentId, rootOnly, status, page, limit } =
+      filter;
 
     const query = this.categoryRepo
       .createQueryBuilder('category')
@@ -97,7 +80,6 @@ export class CategoryService {
     } else if (rootOnly) {
       query.andWhere('category.parentId IS NULL');
     }
-    this.applyOrganizationScope(query, organizationId);
     if (status && status !== StatusType.All)
       query.andWhere('category.status = :status', { status });
 
@@ -115,23 +97,14 @@ export class CategoryService {
     return { data, total: data.length };
   }
 
-  /**
-   * Nested tree of categories. Defaults to active ones; global categories are
-   * included alongside the organization's own.
-   */
-  async tree(
-    filter: Pick<
-      FilterCategoryDto,
-      'categoryType' | 'organizationId' | 'status'
-    >,
-  ) {
+  /** Nested tree of categories. Defaults to active ones. */
+  async tree(filter: Pick<FilterCategoryDto, 'categoryType' | 'status'>) {
     const query = this.categoryRepo.createQueryBuilder('category');
 
     if (filter.categoryType)
       query.andWhere('category.categoryType = :categoryType', {
         categoryType: filter.categoryType,
       });
-    this.applyOrganizationScope(query, filter.organizationId);
 
     const status = filter.status ?? StatusType.Active;
     if (status !== StatusType.All)
@@ -149,7 +122,7 @@ export class CategoryService {
   async findOne(id: number) {
     const category = await this.categoryRepo.findOne({
       where: { id },
-      relations: ['parent', 'children', 'organization'],
+      relations: ['parent', 'children'],
       order: { children: { sortOrder: 'ASC', name: 'ASC' } },
     });
     if (!category)
@@ -162,27 +135,12 @@ export class CategoryService {
     const category = await this.findOne(id);
     const hasChildren = (category.children?.length ?? 0) > 0;
 
-    // ---- Organization ----
-    let organizationId = category.organizationId ?? null;
-    if (dto.organizationId !== undefined) {
-      const next = dto.organizationId ?? null;
-      if (next !== organizationId) {
-        if (hasChildren)
-          throw new BadRequestException(
-            'Cannot move a category with sub-categories to another organization',
-          );
-        if (next) await this.assertOrganizationExists(next);
-        organizationId = next;
-      }
-    }
-
     // ---- Parent (null moves it to the top level) ----
     let parent: Category | null = category.parent ?? null;
     if (dto.parentId !== undefined) {
       parent = dto.parentId ? await this.getParent(dto.parentId) : null;
       if (parent) await this.assertNoCycle(id, parent);
     }
-    if (parent) this.assertParentInScope(parent, organizationId);
 
     // ---- Type ----
     let categoryType = category.categoryType ?? CategoryTypeEnum.OTHER;
@@ -207,7 +165,6 @@ export class CategoryService {
       name,
       categoryType,
       parentId: parent?.id ?? null,
-      organizationId,
       excludeId: id,
     });
 
@@ -215,13 +172,11 @@ export class CategoryService {
       name,
       categoryType,
       parentId: parent?.id ?? null,
-      organizationId,
       updatedBy: this.actor(user),
     });
     // let the *_Id columns drive the FKs
     delete category.parent;
     delete category.children;
-    delete category.organization;
 
     await this.categoryRepo.save(category);
     return this.findOne(id);
@@ -244,31 +199,11 @@ export class CategoryService {
     return user?.username ?? user?.id?.toString() ?? 'system';
   }
 
-  private async assertOrganizationExists(organizationId: number) {
-    const exists = await this.organizationRepo.exists({
-      where: { id: organizationId },
-    });
-    if (!exists)
-      throw new NotFoundException(
-        `Organization with ID ${organizationId} not found`,
-      );
-  }
-
   private async getParent(parentId: number) {
     const parent = await this.categoryRepo.findOne({ where: { id: parentId } });
     if (!parent)
       throw new NotFoundException(`Parent category ${parentId} not found`);
     return parent;
-  }
-
-  /** A child may sit under a global parent or a parent of its own organization. */
-  private assertParentInScope(parent: Category, organizationId: number | null) {
-    const parentOrg = parent.organizationId ?? null;
-    if (parentOrg !== null && parentOrg !== organizationId) {
-      throw new BadRequestException(
-        `Parent category ${parent.id} belongs to a different organization`,
-      );
-    }
   }
 
   /** Sub-categories inherit their parent's type and must not contradict it. */
@@ -309,13 +244,12 @@ export class CategoryService {
 
   /**
    * Case-insensitive uniqueness per level. Done here because the DB unique
-   * index treats NULL parent/organization values as distinct.
+   * index treats NULL parent values as distinct.
    */
   private async assertNameAvailable(opts: {
     name: string;
     categoryType: CategoryTypeEnum;
     parentId: number | null;
-    organizationId: number | null;
     excludeId?: number;
   }) {
     const query = this.categoryRepo
@@ -331,13 +265,6 @@ export class CategoryService {
         parentId: opts.parentId,
       });
 
-    if (opts.organizationId === null)
-      query.andWhere('category.organizationId IS NULL');
-    else
-      query.andWhere('category.organizationId = :organizationId', {
-        organizationId: opts.organizationId,
-      });
-
     if (opts.excludeId)
       query.andWhere('category.id != :excludeId', {
         excludeId: opts.excludeId,
@@ -346,19 +273,6 @@ export class CategoryService {
     if (await query.getExists()) {
       throw new ConflictException(
         `A ${opts.categoryType} category named "${opts.name}" already exists at this level`,
-      );
-    }
-  }
-
-  /** Organization's own categories plus global (organization-less) ones. */
-  private applyOrganizationScope(
-    query: ReturnType<Repository<Category>['createQueryBuilder']>,
-    organizationId?: number,
-  ) {
-    if (organizationId) {
-      query.andWhere(
-        '(category.organizationId = :organizationId OR category.organizationId IS NULL)',
-        { organizationId },
       );
     }
   }

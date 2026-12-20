@@ -1,8 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayUnique,
-  IsArray,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -28,19 +26,6 @@ export class CreateLanguageDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({
-    type: [Number],
-    example: [3, 7],
-    description:
-      'Staff to link. On update it replaces the whole set; [] unlinks everyone',
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayUnique()
-  @Type(() => Number)
-  @IsInt({ each: true })
-  staffIds?: number[];
-
   @ApiPropertyOptional({ enum: StatusType, example: StatusType.Active })
   @IsOptional()
   @IsEnum(StatusType)
@@ -60,15 +45,6 @@ export class FilterLanguageDto {
   @IsOptional()
   @IsString()
   search?: string;
-
-  @ApiPropertyOptional({
-    example: 3,
-    description: 'Only those linked to this staff member',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  staffId?: number;
 
   @ApiPropertyOptional({ enum: StatusType })
   @IsOptional()

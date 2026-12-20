@@ -41,12 +41,6 @@ export class DataRetirementService {
       });
     }
 
-    if (filter.organizationId !== undefined) {
-      query.andWhere('retirement.organizationId = :organizationId', {
-        organizationId: filter.organizationId,
-      });
-    }
-
     if (filter.retiremenType !== undefined) {
       query.andWhere('retirement.retiremenType = :retiremenType', {
         retiremenType: filter.retiremenType,

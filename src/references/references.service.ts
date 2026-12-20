@@ -7,7 +7,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { User } from 'src/auth/entities/user.entity';
 import { StatusType } from 'src/common/enum/enums.enum';
-import { Staff } from 'src/staff/entities/staff.entity';
 import {
   CreateReferenceDto,
   FilterReferenceDto,
@@ -25,29 +24,21 @@ export class ReferencesService {
   // ================= CREATE =================
   async create(dto: CreateReferenceDto, user?: User) {
     assertReferenceDates(dto.startDate, dto.endDate);
-    await this.assertStaffExists(dto.staffId);
 
-    const saved = await this.referenceRepo.save(
+    return this.referenceRepo.save(
       this.referenceRepo.create({
         ...dto,
         status: dto.status ?? StatusType.Active,
         createdBy: dto.createdBy ?? this.actor(user),
       }),
     );
-    return this.findOne(saved.id as number);
   }
 
   // ================= FIND ALL =================
   async findAll(filter: FilterReferenceDto) {
-    const { staffId, search, type, roleName, activeOn, status, page, limit } =
-      filter;
+    const { search, type, roleName, activeOn, status, page, limit } = filter;
 
-    const query = this.referenceRepo
-      .createQueryBuilder('reference')
-      .leftJoinAndSelect('reference.staff', 'staff')
-      .leftJoinAndSelect('staff.person', 'person');
-
-    if (staffId) query.andWhere('reference.staffId = :staffId', { staffId });
+    const query = this.referenceRepo.createQueryBuilder('reference');
 
     if (search) {
       query.andWhere(
@@ -91,10 +82,7 @@ export class ReferencesService {
 
   // ================= FIND ONE =================
   async findOne(id: number) {
-    const reference = await this.referenceRepo.findOne({
-      where: { id },
-      relations: ['staff', 'staff.person'],
-    });
+    const reference = await this.referenceRepo.findOneBy({ id });
     if (!reference)
       throw new NotFoundException(`Reference with ID ${id} not found`);
     return reference;
@@ -109,14 +97,8 @@ export class ReferencesService {
       dto.startDate !== undefined ? dto.startDate : reference.startDate,
       dto.endDate !== undefined ? dto.endDate : reference.endDate,
     );
-    if (dto.staffId !== undefined && dto.staffId !== reference.staffId)
-      await this.assertStaffExists(dto.staffId);
-
-    // The loaded relation would override staffId on save
-    delete reference.staff;
     Object.assign(reference, dto, { updatedBy: this.actor(user) });
-    await this.referenceRepo.save(reference);
-    return this.findOne(id);
+    return this.referenceRepo.save(reference);
   }
 
   // ================= DELETE =================
@@ -127,27 +109,15 @@ export class ReferencesService {
   }
 
   // ================= HELPERS =================
-  private async assertStaffExists(staffId: number) {
-    const exists = await this.referenceRepo.manager
-      .getRepository(Staff)
-      .exists({ where: { id: staffId } });
-    if (!exists)
-      throw new NotFoundException(`Staff with ID ${staffId} not found`);
-  }
-
   private actor(user?: User) {
     return user?.username ?? user?.id?.toString() ?? 'system';
   }
 }
 
 /** Both dates are optional; when both are set the end can't be before the start. */
-export function assertReferenceDates(
-  start?: string | null,
-  end?: string | null,
-  label = '',
-) {
+function assertReferenceDates(start?: string | null, end?: string | null) {
   if (start && end && end < start)
     throw new BadRequestException(
-      `${label}endDate (${end}) cannot be before startDate (${start})`,
+      `endDate (${end}) cannot be before startDate (${start})`,
     );
 }

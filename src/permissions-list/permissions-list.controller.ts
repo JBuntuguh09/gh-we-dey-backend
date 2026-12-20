@@ -7,7 +7,6 @@ import {
   Post,
   Query,
   Delete,
-  ParseIntPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -37,12 +36,9 @@ export class PermissionsListController {
     return this.service.create(dto, currentUser);
   }
 
-  @Post('bulk/:assemblyId')
-  bulkUpload(
-    @Param('assemblyId', ParseIntPipe) assemblyId: number,
-    @Body() dto: BulkPermissionDto,
-  ) {
-    return this.service.bulkUpload(assemblyId, dto.permissions || []);
+  @Post('bulk')
+  bulkUpload(@Body() dto: BulkPermissionDto) {
+    return this.service.bulkUpload(dto.permissions || []);
   }
 
   @Get()
